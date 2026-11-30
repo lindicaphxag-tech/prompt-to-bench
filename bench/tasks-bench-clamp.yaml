@@ -1,0 +1,18 @@
+- id: bench-clamp-with-kerf-slot
+  prompt: |
+    Design a bench clamp base plate, 120 mm long, 80 mm wide, 12 mm thick, with
+    two M6 clearance holes 6.6 mm in diameter centred 15 mm from each short edge
+    and 40 mm from the long edge, plus a 40 mm x 8 mm slot centred on the plate.
+    Orient the plate flat on the bed at z = 0.
+  reference: bench/reference/bench-clamp-with-kerf-slot.scad
+  checks:
+    - type: bbox
+      expect: [120, 80, 12]
+    - type: bodies
+      expect: 1
+    - type: slice
+      z: 6
+      holes: [{diameter: 6.6, count: 2}, {width: 8, length: 40, count: 1}]
+    - type: volume
+      min: 78000
+      max: 92000
