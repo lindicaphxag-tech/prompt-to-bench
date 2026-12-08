@@ -1,0 +1,22 @@
+name: Exact scorer invariance audit
+on:
+  push:
+    branches: [research/scorer-invariance-20261208]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python research/scorer_invariance/audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scorer-invariance
+          path: scorer_invariance_results.json
