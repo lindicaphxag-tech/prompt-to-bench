@@ -19,13 +19,30 @@ def _validate_polygon(p):
     # repeated rational normalization during convexity validation.
     coords=_integerize([x for v in p for x in v])
     q=list(zip(coords[::2],coords[1::2]))
-    area=sum(a[0]*b[1]-a[1]*b[0] for a,b in zip(q,q[1:]+q[:1]))
-    if not area: raise ValueError('zero polygon area')
-    if area<0: p=p[::-1]; q=q[::-1]
-    for a,b in zip(q,q[1:]+q[:1]):
-        if any((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0 for c in q):
-            raise ValueError('expected convex cyclic polygon')
-    return p
+    # Exact monotone-chain hull with all boundary-collinear vertices.
+    # A valid ring must traverse the full hull once in either direction.
+    # Sorting is O(m log m), each point enters/leaves each chain at most once.
+    def cross(a,b,c):
+        return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+    def chain(points):
+        h=[]
+        for c in points:
+            while len(h)>=2 and cross(h[-2],h[-1],c)<0:
+                h.pop()
+            h.append(c)
+        return h
+    order=sorted(q)
+    if all(cross(order[0],order[-1],c)==0 for c in order):
+        raise ValueError('zero polygon area')
+    hull=chain(order)[:-1]+chain(reversed(order))[:-1]
+    if len(hull)!=len(q) or len(set(hull))!=len(q):
+        raise ValueError('expected convex cyclic polygon')
+    i=q.index(hull[0]); rotated=q[i:]+q[:i]
+    if rotated==hull:
+        return p
+    if [rotated[0],*rotated[:0:-1]]==hull:
+        return p[::-1]
+    raise ValueError('expected convex cyclic polygon')
 
 
 def _reduce(p):
@@ -85,7 +102,11 @@ class Prism:
         result=np.zeros(len(t),dtype=bool)
         # Exact comparisons of represented values; no arithmetic on AABBs.
         outside=((t.max(axis=1)<self.lo)|(t.min(axis=1)>self.hi)).any(axis=1)
-        ids=np.flatnonzero(~outside); s=t[ids]
+        ids=np.flatnonzero(~outside)
+        if not len(ids):
+            stats={'aabb_reject':len(t),'interval_reject':0,'interval_accept':0,'exact_fallback':0,'n':len(t)}
+            return (result,stats) if return_stats else result
+        s=t[ids]
         reject=np.zeros(len(s),dtype=bool)
         inside=(s[:,:,2]>=self.z0)&(s[:,:,2]<=self.z1)
         with np.errstate(over='ignore',under='ignore',invalid='ignore'):
